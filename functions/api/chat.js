@@ -7,6 +7,12 @@ export async function onRequestPost(context) {
     "Access-Control-Allow-Headers": "Content-Type",
   };
 
+  if (!env.GROQ_API_KEY) {
+    return new Response(JSON.stringify({ reply: "خطأ: مفتاح GROQ_API_KEY غير موجود في إعدادات Cloudflare" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const { messages, menuData, restaurantName } = await request.json();
 
@@ -34,15 +40,15 @@ export async function onRequestPost(context) {
     });
 
     const data = await res.json();
-    const reply = data.choices?.[0]?.message?.content || "عذراً يا غالي، جرب تسألني مرة تانية!";
+    const reply = data.choices?.[0]?.message?.content || ("خطأ من Groq: " + JSON.stringify(data));
 
     return new Response(JSON.stringify({ reply }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ reply: "صار خطأ تقني بسيط بالاتصال." }), {
+    return new Response(JSON.stringify({ reply: "خطأ تقني: " + e.message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-      }
+}
