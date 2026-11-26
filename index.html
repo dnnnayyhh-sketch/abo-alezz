@@ -139,7 +139,7 @@
           <div class="chef-avatar">👨‍🍳</div>
           <div>
             <div class="chef-name">أبو العز - النادل الذكي</div>
-            <div class="chef-status">● متصل بـ Groq AI ⚡</div>
+            <div class="chef-status">● متصل بالذكاء الاصطناعي ⚡</div>
           </div>
         </div>
         <div class="header-actions">
@@ -166,9 +166,10 @@
 
   <script>
     const restaurantName = "مطعم أبو العز";
-    const whatsappNumber = "963995382496"; // رقم الكاشير
+    const whatsappNumber = "963995382496";
     let autoSpeak = true;
     let firstOpen = true;
+    let currentAudio = null;
     const history = [];
 
     const menuData = [
@@ -199,15 +200,31 @@
     const userInput = document.getElementById("user-input");
     const muteBtn = document.getElementById("mute-btn");
 
-    // نطق الصوت
-    function speak(text) {
-      if (!("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const clean = text.replace(/[*#_`]/g, "");
-      const u = new SpeechSynthesisUtterance(clean);
-      u.lang = "ar-SA";
-      u.rate = 1.0;
-      window.speechSynthesis.speak(u);
+    // إيقاف الصوت الحالي
+    function stopAudio() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+    }
+
+    // نطق الصوت عبر السيرفر (MP3)
+    async function speak(text) {
+      try {
+        stopAudio();
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudio = new Audio(url);
+        currentAudio.play();
+      } catch (e) {
+        console.error("TTS error:", e);
+      }
     }
 
     function addBubble(text, role) {
@@ -253,13 +270,13 @@
     };
     document.getElementById("close-chat-btn").onclick = () => {
       chatModal.classList.remove("open");
-      window.speechSynthesis.cancel();
+      stopAudio();
     };
     muteBtn.onclick = () => {
       autoSpeak = !autoSpeak;
       muteBtn.classList.toggle("active", autoSpeak);
       muteBtn.textContent = autoSpeak ? "🔊" : "🔇";
-      if (!autoSpeak) window.speechSynthesis.cancel();
+      if (!autoSpeak) stopAudio();
     };
 
     // إرسال للذكاء الاصطناعي
@@ -289,7 +306,7 @@
         addBubble(reply, "bot");
         if (autoSpeak) speak(reply);
       } catch (e) {
-        loading.textContent = "تأكد إنك فاتح الرابط من abo-alezz.pages.dev وليس github.io";
+        loading.textContent = "صار مشكلة بسيطة بالاتصال، جرب مرة تانية.";
       }
     }
 
@@ -303,7 +320,7 @@
       const rec = new SpeechRec();
       rec.lang = "ar-SY";
       micBtn.onclick = () => {
-        window.speechSynthesis.cancel();
+        stopAudio();
         rec.start();
         micBtn.classList.add("listening");
       };
