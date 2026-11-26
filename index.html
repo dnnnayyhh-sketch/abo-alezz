@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مطعم أبو العز | المنيو الذكي</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #121212; color: #f5f5f5; padding-bottom: 140px; }
+    header { background: linear-gradient(135deg, #8b0000, #c84b31); padding: 20px; text-align: center; }
+    header h1 { margin: 0; font-size: 1.6rem; }
+    header p { margin: 6px 0 0; opacity: 0.9; font-size: 0.95rem; }
+
+    /* شاشة الترحيب لتفعيل الصوت فوراً */
+    #welcome-overlay {
+      position: fixed; inset: 0; background: rgba(18,18,18,0.97);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; z-index: 999;
+    }
+    #welcome-overlay h2 { font-size: 1.8rem; color: #f4a261; margin-bottom: 10px; }
+    #welcome-overlay p { max-width: 320px; line-height: 1.6; color: #ddd; margin-bottom: 24px; }
+    #start-btn {
+      background: #e76f51; color: #fff; border: none; padding: 16px 32px;
+      font-size: 1.15rem; font-weight: bold; border-radius: 50px; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(231,111,81,0.4);
+    }
+
+    .container { max-width: 600px; margin: 16px auto; padding: 0 14px; }
+    .menu-item {
+      background: #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; border: 1px solid #2c2c2c;
+    }
+    .menu-item.unavailable { opacity: 0.5; }
+    .item-name { font-weight: bold; font-size: 1.05rem; }
+    .item-price { color: #f4a261; font-weight: bold; white-space: nowrap; }
+    .badge { font-size: 0.75rem; background: #555; padding: 2px 8px; border-radius: 6px; margin-right: 6px; }
+
+    /* صندوق رد أبو العز */
+    #chat-box {
+      background: #1b1b1b; border: 1px solid #333; border-radius: 14px;
+      padding: 14px; margin: 16px 0; min-height: 70px; line-height: 1.6;
+    }
+    .sender { color: #f4a261; font-weight: bold; font-size: 0.9rem; margin-bottom: 4px; }
+
+    /* شريط التحكم السفلي */
+    .controls {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a1a;
+      border-top: 1px solid #333; padding: 12px; display: flex; gap: 8px; align-items: center;
+    }
+    #text-input {
+      flex: 1; padding: 12px; border-radius: 25px; border: 1px solid #444;
+      background: #262626; color: #fff; font-size: 1rem; outline: none;
+    }
+    .btn-circle {
+      width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer;
+      font-size: 1.2rem; display: flex; align-items: center; justify-content: center;
+    }
+    #mic-btn { background: #e76f51; color: #fff; }
+    #mic-btn.listening { background: #2a9d8f; animation: pulse 1s infinite; }
+    #send-btn { background: #f4a261; color: #121212; font-weight: bold; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+  </style>
+</head>
+<body>
+
+  <div id="welcome-overlay">
+    <h2>أهلاً بك في مطعم أبو العز</h2>
+    <p>اضغط على الزر لحتى يستقبلك "أبو العز" بصوته ويساعدك تختار أكلتك!</p>
+    <button id="start-btn">تفضل بالدخول 🎙️</button>
+  </div>
+
+  <header>
+    <h1>مطعم أبو العز</h1>
+    <p>النادل الذكي جاهز لخدمتك</p>
+  </header>
+
+  <div class="container">
+    <div id="chat-box">
+      <div class="sender">أبو العز:</div>
+      <div id="reply-text">يا مية أهلاً وسهلاً! نورت مطعم أبو العز.</div>
+    </div>
+
+    <div id="menu-list"></div>
+  </div>
+
+  <div class="controls">
+    <button id="mic-btn" class="btn-circle" title="تحدث مع أبو العز">🎙️</button>
+    <input id="text-input" type="text" placeholder="احكي أو اكتب طلبك هون..." />
+    <button id="send-btn" class="btn-circle" title="إرسال">➤</button>
+  </div>
+
+  <script>
+    const restaurantName = "مطعم أبو العز";
+    const menuData = [
+      { name: "سندويش شاورما عربي دبل", price: 45000, available: true },
+      { name: "وجبة فروج مشوي عالفحم (نص فروج مع توم وبطاطا)", price: 85000, available: true },
+      { name: "صحن مشاوي مشكل (كباب وشقف وشيش)", price: 140000, available: true },
+      { name: "فتة حمص بالسمنة والمكسرات", price: 35000, available: true },
+      { name: "تبولة أو فتوش", price: 25000, available: true },
+      { name: "كبة مقلية (6 قطع)", price: 40000, available: false },
+      { name: "عيران شامي بارد", price: 12000, available: true }
+    ];
+
+    const messages = [];
+    const replyText = document.getElementById("reply-text");
+    const menuList = document.getElementById("menu-list");
+    const textInput = document.getElementById("text-input");
+    const micBtn = document.getElementById("mic-btn");
+
+    // عرض المنيو
+    menuData.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "menu-item" + (item.available ? "" : " unavailable");
+      div.innerHTML = `
+        <div class="item-name">${item.name} ${item.available ? "" : '<span class="badge">نفذ اليوم</span>'}</div>
+        <div class="item-price">${item.price.toLocaleString()} ل.س</div>
+      `;
+      menuList.appendChild(div);
+    });
+
+    // نطق الرد بالصوت
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "ar-SA";
+      utter.rate = 1.0;
+      window.speechSynthesis.speak(utter);
+    }
+
+    // زر الدخول والترحيب الصوتي الفوري
+    document.getElementById("start-btn").addEventListener("click", () => {
+      document.getElementById("welcome-overlay").style.display = "none";
+      const welcomeMsg = "يا مية أهلاً وسهلاً فيك بمطعم أبو العز! نورتنا يا غالي. اضغط عالمايك وقللي شو جايي عبالك تاكل اليوم؟";
+      replyText.textContent = welcomeMsg;
+      speak(welcomeMsg);
+    });
+
+    // إرسال الرسالة لـ /api/chat
+    async function sendMessage(userText) {
+      if (!userText.trim()) return;
+      textInput.value = "";
+      messages.push({ role: "user", content: userText });
+      replyText.textContent = "ثواني يا غالي، عم فكّر...";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages, menuData, restaurantName })
+        });
+        const data = await res.json();
+        const reply = data.reply || "عفواً يا غالي، ما سمعتك منيح.";
+        messages.push({ role: "assistant", content: reply });
+        replyText.textContent = reply;
+        speak(reply);
+      } catch (e) {
+        replyText.textContent = "صار مشكلة بسيطة بالاتصال، جرب مرة تانية.";
+      }
+    }
+
+    document.getElementById("send-btn").addEventListener("click", () => sendMessage(textInput.value));
+    textInput.addEventListener("keypress", e => { if (e.key === "Enter") sendMessage(textInput.value); });
+
+    // الاستماع لصوت الزبون
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "ar-SY";
+      recognition.interimResults = false;
+
+      micBtn.addEventListener("click", () => {
+        window.speechSynthesis.cancel();
+        recognition.start();
+        micBtn.classList.add("listening");
+        replyText.textContent = "عم اسمعك يا غالي، تفضل...";
+      });
+
+      recognition.onresult = e => {
+        micBtn.classList.remove("listening");
+        const transcript = e.results[0][0].transcript;
+        sendMessage(transcript);
+      };
+
+      recognition.onerror = () => {
+        micBtn.classList.remove("listening");
+        replyText.textContent = "ما قدرت اسمعك، جرب اضغط عالمايك مرة تانية أو اكتبلي.";
+      };
+    } else {
+      micBtn.style.display = "none";
+    }
+  </script>
+</body>
+</html>
