@@ -7,8 +7,8 @@ export async function onRequestPost(context) {
     "Access-Control-Allow-Headers": "Content-Type",
   };
 
-  if (!env.GROQ_API_KEY) {
-    return new Response(JSON.stringify({ reply: "خطأ: مفتاح GROQ_API_KEY غير موجود في إعدادات Cloudflare" }), {
+  if (!env.AI) {
+    return new Response(JSON.stringify({ reply: "خطأ: ربط Workers AI غير مضاف باسم AI في إعدادات Cloudflare." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
@@ -26,21 +26,12 @@ export async function onRequestPost(context) {
 3. اجعل ردودك مختصرة ودافئة (2 إلى 3 جمل) لأنها تُقرأ صوتياً، ولا تستخدم رموزاً تعبيرية (إيموجي) أو نجوماً (*).
 4. عند تأكيد الطلب اكتب ملخص الأصناف مع عبارة "المجموع النهائي:" متبوعة بالرقم بالليرة السورية.`;
 
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${env.GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: [{ role: "system", content: systemPrompt }, ...messages],
-        temperature: 0.75,
-      }),
+    const response = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+      messages: [{ role: "system", content: systemPrompt }, ...messages],
+      max_tokens: 250,
     });
 
-    const data = await res.json();
-    const reply = data.choices?.[0]?.message?.content || ("خطأ من Groq: " + JSON.stringify(data));
+    const reply = response.response || response.choices?.[0]?.message?.content || "عذراً يا غالي، جرب تسألني مرة تانية!";
 
     return new Response(JSON.stringify({ reply }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -51,4 +42,4 @@ export async function onRequestPost(context) {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-}
+                                        }
